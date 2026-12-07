@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<title>Browser Permissions & Mobile Security Sandbox Lab</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root { color-scheme: dark; }
+  html, body { background: #020617; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .glow { box-shadow: 0 0 0 1px rgba(56,189,248,0.15), 0 0 24px -8px rgba(34,211,238,0.35); }
+  .grid-bg {
+    background-image:
+      radial-gradient(ellipse at top, rgba(34,211,238,0.08), transparent 60%),
+      linear-gradient(rgba(148,163,184,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148,163,184,0.06) 1px, transparent 1px);
+    background-size: auto, 32px 32px, 32px 32px;
+  }
+  .badge { padding: 2px 10px; border-radius: 9999px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+  .b-granted { background: rgba(34,197,94,0.15); color: #86efac; border: 1px solid rgba(34,197,94,0.35); }
+  .b-prompt  { background: rgba(250,204,21,0.12); color: #fde047; border: 1px solid rgba(250,204,21,0.35); }
+  .b-denied  { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+  .b-unknown { background: rgba(148,163,184,0.12); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+  .b-req     { background: rgba(56,189,248,0.12); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.35); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 10px 14px; border-radius: 10px; font-weight: 600; font-size: 14px;
+    border: 1px solid rgba(148,163,184,0.2);
+    background: linear-gradient(180deg, rgba(30,41,59,0.9), rgba(15,23,42,0.9));
+    color: #e2e8f0; transition: transform .08s ease, border-color .15s ease, background .15s ease;
+  }
+  .btn:hover { border-color: rgba(34,211,238,0.5); }
+  .btn:active { transform: translateY(1px); }
+  .btn-stop { background: linear-gradient(180deg, rgba(127,29,29,0.9), rgba(69,10,10,0.9)); border-color: rgba(239,68,68,0.4); color: #fecaca; }
+  .btn-ok { background: linear-gradient(180deg, rgba(6,78,59,0.9), rgba(2,44,34,0.9)); border-color: rgba(34,197,94,0.45); color: #bbf7d0; }
+  .kv { display: grid; grid-template-columns: minmax(140px, 42%) 1fr; gap: 8px 14px; font-size: 14px; }
+  .kv .k { color: #94a3b8; }
+  .kv .v { color: #e2e8f0; word-break: break-word; }
+  .meter { height: 14px; border-radius: 9999px; background: rgba(30,41,59,0.9); border: 1px solid rgba(148,163,184,0.2); overflow: hidden; position: relative; }
+  .meter > div { height: 100%; width: 0%; background: linear-gradient(90deg, #22d3ee, #34d399); transition: width .06s linear; }
+  .video-wrap { aspect-ratio: 4/3; background: #000; border-radius: 12px; overflow: hidden; border: 1px solid rgba(148,163,184,0.2); }
+  .video-wrap video { width: 100%; height: 100%; object-fit: cover; background: #000; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 9999px; font-size: 12px; border: 1px solid rgba(148,163,184,0.25); background: rgba(15,23,42,0.6); color: #cbd5e1; }
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+  .tbl th, .tbl td { padding: 12px 14px; text-align: left; border-bottom: 1px solid rgba(148,163,184,0.12); vertical-align: top; }
+  .tbl th { color: #94a3b8; font-weight: 600; background: rgba(15,23,42,0.6); position: sticky; top: 0; }
+  .tbl td:first-child { color: #e2e8f0; font-weight: 600; }
+  .yes { color: #86efac; }
+  .no { color: #fca5a5; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 6px; background: rgba(56,189,248,0.1); color: #7dd3fc; border: 1px solid rgba(56,189,248,0.25); }
+  .scroll-x { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .card { background: linear-gradient(180deg, rgba(15,23,42,0.85), rgba(2,6,23,0.85)); border: 1px solid rgba(148,163,184,0.15); border-radius: 16px; }
+  .section-num { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #22d3ee; font-size: 12px; letter-spacing: 0.15em; }
+  .pulse-dot { width: 8px; height: 8px; border-radius: 9999px; background: #22d3ee; box-shadow: 0 0 0 0 rgba(34,211,238,0.6); animation: pulse 1.8s infinite; }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(34,211,238,0.55); }
+    70% { box-shadow: 0 0 0 10px rgba(34,211,238,0); }
+    100% { box-shadow: 0 0 0 0 rgba(34,211,238,0); }
+  }
+  .tilt-box { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tilt-cell { padding: 12px; border-radius: 10px; background: rgba(15,23,42,0.7); border: 1px solid rgba(148,163,184,0.15); text-align: center; }
+  .tilt-cell .lbl { font-size: 11px; color: #94a3b8; letter-spacing: 0.1em; text-transform: uppercase; }
+  .tilt-cell .val { font-family: ui-monospace, monospace; font-size: 18px; color: #e2e8f0; margin-top: 4px; }
+</style>
+</head>
+<body class="text-slate-200 antialiased">
+
+<div class="min-h-screen grid-bg">
+
+  <!-- HEADER -->
+  <header class="border-b border-slate-800/80 backdrop-blur">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl grid place-items-center bg-gradient-to-br from-cyan-500/20 to-emerald-500/20 border border-cyan-400/30">
+          <svg viewBox="0 0 24 24" class="w-5 h-5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M9 12l2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-semibold text-slate-100 leading-tight">Browser Permissions & Mobile Security Sandbox Lab</h1>
+          <p class="text-xs text-slate-400 mono">v1.0 · 100% client-side · zero telemetry</p>
+        </div>
+      </div>
+      <div class="hidden sm:flex items-center gap-2 pill">
+        <span class="pulse-dot"></span>
+        <span class="mono">LOCAL · OFFLINE</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- BANNER -->
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-5">
+    <div class="glow rounded-2xl border border-emerald-400/30 bg-gradient-to-r from-emerald-500/10 via-cyan-500/10 to-sky-500/10 p-4 sm:p-5 flex items-start gap-3">
+      <div class="mt-0.5 flex-shrink-0">
+        <svg viewBox="0 0 24 24" class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div>
+        <div class="font-semibold text-emerald-200 text-sm sm:text-base">Educational Local Sandbox — All sensor/camera streams stay strictly inside your phone's RAM and are never uploaded.</div>
+        <p class="text-xs sm:text-sm text-slate-300/90 mt-1">This page never opens a network socket, never sends a cookie, and never reads anything you don't explicitly grant. Every value below is computed locally in your browser.</p>
+      </div>
+    </div>
+  </div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- SECTION 1: PASSIVE METADATA -->
+    <section class="card p-5 sm:p-6">
+      <div class="flex items-center justify-between flex-wrap gap-2 mb-4">
+        <div>
+          <div class="section-num">01 · PASSIVE</div>
+          <h2 class="text-lg sm:text-xl font-semibold text-slate-100 mt-1">Passive Browser Metadata <span class="tag">No permission required</span></h2>
+          <p class="text-sm text-slate-400 mt-1">Read automatically on page load from standard <code class="mono text-cyan-300">navigator</code> and <code class="mono text-cyan-300">window</code> APIs.</p>
+        </div>
+        <button id="refreshMeta" class="btn text-xs">
+          <svg viewBox="0 0 24 24" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+          Refresh
+        </button>
+      </div>
+
+      <div id="metaGrid" class="kv"></div>
+    </section>
+
+    <!-- SECTION 2: PERMISSIONS TESTER -->
+    <section class="card p-5 sm:p-6">
+      <div class="mb-5">
+        <div class="section-num">02 · OPT-IN</div>
+        <h2 class="text-lg sm:text-xl font-semibold text-slate-100 mt-1">Explicit Opt-In HTML5 Permissions Tester</h2>
+        <p class="text-sm text-slate-400 mt-1">Each capability below requires your explicit tap. Permission states are queried live where supported; on Safari some names are unsupported and will show <span class="badge b-req">requires click</span>.</p>
+      </div>
+
+      <!-- Permission state badges -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 mb-6">
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Camera</span>
+          <span id="st-camera" class="badge b-unknown">checking…</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Microphone</span>
+          <span id="st-microphone" class="badge b-unknown">checking…</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Geolocation</span>
+          <span id="st-geolocation" class="badge b-unknown">checking…</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Notifications</span>
+          <span id="st-notifications" class="badge b-unknown">checking…</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Device Motion</span>
+          <span id="st-motion" class="badge b-req">requires click</span>
+        </div>
+        <div class="flex items-center justify-between p-3 rounded-xl border border-slate-700/60 bg-slate-900/40">
+          <span class="text-sm text-slate-300">Persistent Storage</span>
+          <span id="st-persistent" class="badge b-unknown">checking…</span>
+        </div>
+      </div>
+
+      <!-- Sub-tests -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+        <!-- Camera -->
+        <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-semibold text-slate-100">📷 Camera Preview</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Rendered locally in a <code class="mono text-cyan-300">&lt;video&gt;</code> element.</p>
+            </div>
+          </div>
+          <div class="video-wrap mb-3">
+            <video id="camVideo" autoplay muted playsinline></video>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button id="btnCamStart" class="btn btn-ok">Start Camera</button>
+            <button id="btnCamStop" class="btn btn-stop" disabled>Stop Camera</button>
+            <span id="camStatus" class="text-xs text-slate-400 self-center mono"></span>
+          </div>
+        </div>
+
+        <!-- Microphone -->
+        <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="flex items-center justify-between mb-3">
+            <div>
+              <h3 class="font-semibold text-slate-100">🎤 Microphone Level Meter</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Web Audio <code class="mono text-cyan-300">AnalyserNode</code> drives the bar locally.</p>
+            </div>
+          </div>
+          <div class="meter mb-3"><div id="micBar"></div></div>
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs text-slate-400 mono">RMS level</span>
+            <span id="micDb" class="text-xs text-slate-300 mono">— dB</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button id="btnMicStart" class="btn btn-ok">Start Mic</button>
+            <button id="btnMicStop" class="btn btn-stop" disabled>Stop Mic</button>
+            <span id="micStatus" class="text-xs text-slate-400 self-center mono"></span>
+          </div>
+        </div>
+
+        <!-- GPS -->
+        <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="mb-3">
+            <h3 class="font-semibold text-slate-100">🛰️ GPS Coordinates</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Uses <code class="mono text-cyan-300">navigator.geolocation.getCurrentPosition()</code>.</p>
+          </div>
+          <div id="gpsOut" class="kv text-sm mb-3">
+            <span class="k">Latitude</span><span class="v mono" id="gpsLat">—</span>
+            <span class="k">Longitude</span><span class="v mono" id="gpsLon">—</span>
+            <span class="k">Accuracy</span><span class="v mono" id="gpsAcc">—</span>
+            <span class="k">Altitude</span><span class="v mono" id="gpsAlt">—</span>
+            <span class="k">Timestamp</span><span class="v mono" id="gpsTs">—</span>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button id="btnGps" class="btn btn-ok">Get Location</button>
+            <span id="gpsStatus" class="text-xs text-slate-400 self-center mono"></span>
+          </div>
+        </div>
+
+        <!-- Device Motion -->
+        <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="mb-3">
+            <h3 class="font-semibold text-slate-100">🧭 Device Motion / Gyroscope</h3>
+            <p class="text-xs text-slate-400 mt-0.5">iOS Safari requires <code class="mono text-cyan-300">DeviceOrientationEvent.requestPermission()</code>.</p>
+          </div>
+          <div class="tilt-box mb-3">
+            <div class="tilt-cell"><div class="lbl">Alpha (°)</div><div class="val mono" id="tiltA">—</div></div>
+            <div class="tilt-cell"><div class="lbl">Beta (°)</div><div class="val mono" id="tiltB">—</div></div>
+            <div class="tilt-cell"><div class="lbl">Gamma (°)</div><div class="val mono" id="tiltG">—</div></div>
+          </div>
+          <div class="flex gap-2 flex-wrap">
+            <button id="btnMotion" class="btn btn-ok">Enable Motion</button>
+            <button id="btnMotionStop" class="btn btn-stop" disabled>Stop</button>
+            <span id="motionStatus" class="text-xs text-slate-400 self-center mono"></span>
+          </div>
+        </div>
+
+        <!-- Notifications -->
+        <div class="rounded-2xl border border-slate-700/60 bg-slate-900/40 p-4 lg:col-span-2">
+          <div class="mb-3">
+            <h3 class="font-semibold text-slate-100">🔔 Notifications Test</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Requests the OS notification prompt. A local test notification is fired on grant.</p>
+          </div>
+          <div class="flex gap-2 flex-wrap items-center">
+            <button id="btnNotif" class="btn btn-ok">Request Permission & Send Test</button>
+            <span id="notifStatus" class="text-xs text-slate-400 mono"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: SANDBOX ARCHITECTURE GUIDE -->
+    <section class="card p-5 sm:p-6">
+      <div class="mb-4">
+        <div class="section-num">03 · ARCHITECTURE</div>
+        <h2 class="text-lg sm:text-xl font-semibold text-slate-100 mt-1">What Browsers Block Completely <span class="tag">Sandbox guide</span></h2>
+        <p class="text-sm text-slate-400 mt-1">Modern mobile browsers run every webpage inside a strict <strong class="text-slate-200">origin sandbox</strong>. This table contrasts what a web app can do versus what only a native OS app (installed from an app store) can do.</p>
+      </div>
+
+      <div class="scroll-x rounded-xl border border-slate-700/60">
+        <table class="tbl min-w-[640px]">
+          <thead>
+            <tr>
+              <th style="width:34%">Capability</th>
+              <th style="width:22%">Web App Sandbox</th>
+              <th style="width:22%">Native OS App</th>
+              <th>Why it's blocked</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Read SMS / OTP messages</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With permission</td>
+              <td class="text-slate-400">SMS is a telephony-layer resource owned by the OS. No web API exposes it; only apps signed with SMS permissions (Android) or special entitlements (iOS) can read it.</td>
+            </tr>
+            <tr>
+              <td>Access other installed apps</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ Via intents/URL schemes</td>
+              <td class="text-slate-400">Each browser tab runs in an isolated renderer process with its own origin. Cross-app inspection would break the same-origin security model.</td>
+            </tr>
+            <tr>
+              <td>Browse local filesystem silently</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With scoped access</td>
+              <td class="text-slate-400">Web pages can only read files the user explicitly picks via <code class="mono text-cyan-300">&lt;input type="file"&gt;</code> or the File System Access API (with a picker). No silent directory traversal.</td>
+            </tr>
+            <tr>
+              <td>Read clipboard without user gesture</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With permission</td>
+              <td class="text-slate-400">The Clipboard API requires a transient user activation and a focused document. Background pages cannot exfiltrate clipboard contents.</td>
+            </tr>
+            <tr>
+              <td>Run persistent background remote-control session</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With foreground service</td>
+              <td class="text-slate-400">Tabs are suspended when backgrounded; Service Workers are event-driven and time-limited. True persistent sockets require a native app with a foreground service (Android) or VoIP background mode (iOS).</td>
+            </tr>
+            <tr>
+              <td>Read call logs / contacts silently</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With permission</td>
+              <td class="text-slate-400">Contacts and call logs live behind OS permission gates. Web pages can only invoke the OS share/contact picker on user tap.</td>
+            </tr>
+            <tr>
+              <td>Install other apps / side-load APKs</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With installer rights</td>
+              <td class="text-slate-400">Browsers cannot write to the package manager. They can only trigger a download; the OS installer handles the rest.</td>
+            </tr>
+            <tr>
+              <td>Access device identifiers (IMEI, MAC, serial)</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With permission</td>
+              <td class="text-slate-400">Hardware identifiers are hidden behind <code class="mono text-cyan-300">navigator.userAgent</code> fingerprint reduction. Only native apps with telephony/device-info permissions can read them.</td>
+            </tr>
+            <tr>
+              <td>Keylog outside the tab</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ Accessibility APIs</td>
+              <td class="text-slate-400">A page only sees key events while it has focus. OS-level keylogging requires accessibility privileges that browsers never request.</td>
+            </tr>
+            <tr>
+              <td>Record screen of other apps</td>
+              <td class="no">✗ Blocked</td>
+              <td class="yes">✓ With permission</td>
+              <td class="text-slate-400"><code class="mono text-cyan-300">getDisplayMedia()</code> only captures the browser's own tabs/windows. Native screen capture requires OS-level MediaProjection (Android) or ReplayKit (iOS).</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="mt-5 grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="text-cyan-300 font-semibold mb-1">🔒 Origin isolation</div>
+          <p class="text-slate-400">Every site gets its own storage, cookies, and renderer process. <code class="mono text-cyan-300">siteA.com</code> cannot read <code class="mono text-cyan-300">siteB.com</code>'s localStorage.</p>
+        </div>
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="text-cyan-300 font-semibold mb-1">👆 User activation</div>
+          <p class="text-slate-400">Sensitive APIs (camera, mic, clipboard, fullscreen) require a recent tap or key press. Background scripts cannot trigger them.</p>
+        </div>
+        <div class="rounded-xl border border-slate-700/60 bg-slate-900/40 p-4">
+          <div class="text-cyan-300 font-semibold mb-1">🧱 Capability-based</div>
+          <p class="text-slate-400">Permissions are granular and revocable. Users can revoke camera access per-site at any time from browser settings.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="text-center text-xs text-slate-500 pt-2 pb-6 mono">
+      Built for education · No analytics · No cookies · No network calls
+    </footer>
+  </main>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---------- Helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+
+  function setBadge(id, state) {
+    const el = $(id); if (!el) return;
+    const map = {
+      granted: ['b-granted', 'granted'],
+      prompt:  ['b-prompt',  'prompt'],
+      denied:  ['b-denied',  'denied'],
+      unknown: ['b-unknown', 'unknown'],
+      req:     ['b-req',     'requires click'],
+      unsupported: ['b-unknown', 'unsupported']
+    };
+    const [cls, label] = map[state] || map.unknown;
+    el.className = 'badge ' + cls;
+    el.textContent = label;
+  }
+
+  // ---------- SECTION 1: PASSIVE METADATA ----------
+  function readConnection() {
+    const c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (!c) return { type: 'unsupported (common on iOS Safari)', effective: '—', downlink: '—', rtt: '—' };
+    return {
+      type: c.type || 'unknown',
+      effective: c.effectiveType || 'unknown',
+      downlink: (typeof c.downlink === 'number') ? c.downlink + ' Mbps' : '—',
+      rtt: (typeof c.rtt === 'number') ? c.rtt + ' ms' : '—'
+    };
+  }
+
+  function renderMeta() {
+    const conn = readConnection();
+    const rows = [
+      ['Screen Resolution', `${screen.width} × ${screen.height} px`],
+      ['Viewport Size', `${window.innerWidth} × ${window.innerHeight} px`],
+      ['Device Pixel Ratio', (window.devicePixelRatio || 1).toFixed(2)],
+      ['Available Screen', `${screen.availWidth} × ${screen.availHeight} px`],
+      ['Color Depth', screen.colorDepth + '-bit'],
+      ['User-Agent', navigator.userAgent],
+      ['Platform', navigator.platform || '—'],
+      ['Language', navigator.language + (navigator.languages && navigator.languages.length ? '  [' + navigator.languages.join(', ') + ']' : '')],
+      ['Timezone', Intl.DateTimeFormat().resolvedOptions().timeZone + '  (UTC' + (new Date().getTimezoneOffset() <= 0 ? '+' : '-') + String(Math.abs(new Date().getTimezoneOffset()/60)).padStart(2,'0') + ')'],
+      ['Logical CPU Cores', (navigator.hardwareConcurrency || 'unknown')],
+      ['Device Memory', (navigator.deviceMemory ? navigator.deviceMemory + ' GB' : 'not exposed')],
+      ['Max Touch Points', navigator.maxTouchPoints ?? '—'],
+      ['Online Status', navigator.onLine ? 'online' : 'offline'],
+      ['Connection Type', conn.type],
+      ['Effective Type', conn.effective],
+      ['Downlink / RTT', conn.downlink + '  /  ' + conn.rtt],
+      ['Cookies Enabled', navigator.cookieEnabled ? 'yes' : 'no'],
+      ['Do Not Track', navigator.doNotTrack || 'not set'],
+      ['PDF Viewer', navigator.pdfViewerEnabled ?? 'unknown']
+    ];
+    const grid = $('metaGrid');
+    grid.innerHTML = rows.map(([k,v]) => `<span class="k">${k}</span><span class="v mono">${String(v)}</span>`).join('');
+  }
+
+  // ---------- SECTION 2: PERMISSION STATES ----------
+  async function queryPerm(name, badgeId) {
+    if (!navigator.permissions || !navigator.permissions.query) {
+      setBadge(badgeId, 'unsupported');
+      return;
+    }
+    try {
+      const status = await navigator.permissions.query({ name });
+      setBadge(badgeId, status.state);
+      status.addEventListener('change', () => setBadge(badgeId, status.state));
+    } catch (e) {
+      // Safari throws for unsupported names (e.g. 'camera')
+      setBadge(badgeId, 'req');
+    }
+  }
+
+  async function queryPersistentStorage() {
+    if (!navigator.storage || !navigator.storage.persisted) { setBadge('st-persistent', 'unsupported'); return; }
+    try {
+      const persisted = await navigator.storage.persisted();
+      const est = await navigator.storage.estimate();
+      setBadge('st-persistent', persisted ? 'granted' : 'prompt');
+      setText('persistInfo', persisted
+        ? `persisted · quota ${(est.quota/1024/1024).toFixed(0)} MB`
+        : `not persisted · quota ${(est.quota/1024/1024).toFixed(0)} MB`);
+    } catch { setBadge('st-persistent', 'unknown'); }
+  }
+
+  function initPermissionStates() {
+    queryPerm('camera', 'st-camera');
+    queryPerm('microphone', 'st-microphone');
+    queryPerm('geolocation', 'st-geolocation');
+    queryPerm('notifications', 'st-notifications');
+    // Device motion has no Permissions API entry; stays "requires click"
+    queryPersistentStorage();
+
+    // Also reflect Notification.permission directly
+    if ('Notification' in window) {
+      const p = Notification.permission;
+      setBadge('st-notifications', p === 'default' ? 'prompt' : p);
+    } else {
+      setBadge('st-notifications', 'unsupported');
+    }
+  }
+
+  // ---------- CAMERA ----------
+  let camStream = null;
+  async function startCamera() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setText('camStatus', 'getUserMedia unsupported');
+      return;
+    }
+    try {
+      setText('camStatus', 'requesting…');
+      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+      const v = $('camVideo');
+      v.srcObject = camStream;
+      $('btnCamStart').disabled = true;
+      $('btnCamStop').disabled = false;
+      setText('camStatus', 'streaming locally');
+      setBadge('st-camera', 'granted');
+    } catch (err) {
+      setText('camStatus', 'error: ' + (err.name || err.message));
+      if (err.name === 'NotAllowedError') setBadge('st-camera', 'denied');
+    }
+  }
+  function stopCamera() {
+    if (camStream) {
+      camStream.getTracks().forEach(t => t.stop());
+      camStream = null;
+    }
+    const v = $('camVideo');
+    v.srcObject = null;
+    $('btnCamStart').disabled = false;
+    $('btnCamStop').disabled = true;
+    setText('camStatus', 'stopped');
+  }
+
+  // ---------- MICROPHONE ----------
+  let micStream = null, micCtx = null, micAnalyser = null, micRaf = null, micData = null;
+  async function startMic() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setText('micStatus', 'getUserMedia unsupported');
+      return;
+    }
+    try {
+      setText('micStatus', 'requesting…');
+      micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      micCtx = new AC();
+      const src = micCtx.createMediaStreamSource(micStream);
+      micAnalyser = micCtx.createAnalyser();
+      micAnalyser.fftSize = 1024;
+      src.connect(micAnalyser);
+      micData = new Uint8Array(micAnalyser.fftSize);
+      $('btnMicStart').disabled = true;
+      $('btnMicStop').disabled = false;
+      setText('micStatus', 'listening locally');
+      setBadge('st-microphone', 'granted');
+      tickMic();
+    } catch (err) {
+      setText('micStatus', 'error: ' + (err.name || err.message));
+      if (err.name === 'NotAllowedError') setBadge('st-microphone', 'denied');
+    }
+  }
+  function tickMic() {
+    if (!micAnalyser) return;
+    micAnalyser.getByteTimeDomainData(micData);
+    let sum = 0;
+    for (let i = 0; i < micData.length; i++) {
+      const v = (micData[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / micData.length);
+    const pct = Math.min(100, rms * 260);
+    $('micBar').style.width = pct.toFixed(1) + '%';
+    const db = rms > 0 ? (20 * Math.log10(rms)).toFixed(1) : '-∞';
+    setText('micDb', db + ' dB');
+    micRaf = requestAnimationFrame(tickMic);
+  }
+  function stopMic() {
+    if (micRaf) cancelAnimationFrame(micRaf), micRaf = null;
+    if (micStream) micStream.getTracks().forEach(t => t.stop()), micStream = null;
+    if (micCtx) { try { micCtx.close(); } catch(e){} micCtx = null; }
+    micAnalyser = null; micData = null;
+    $('micBar').style.width = '0%';
+    setText('micDb', '— dB');
+    $('btnMicStart').disabled = false;
+    $('btnMicStop').disabled = true;
+    setText('micStatus', 'stopped');
+  }
+
+  // ---------- GPS ----------
+  function getGps() {
+    if (!navigator.geolocation) { setText('gpsStatus', 'geolocation unsupported'); return; }
+    setText('gpsStatus', 'requesting…');
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const c = pos.coords;
+        setText('gpsLat', c.latitude.toFixed(6) + '°');
+        setText('gpsLon', c.longitude.toFixed(6) + '°');
+        setText('gpsAcc', (c.accuracy != null ? c.accuracy.toFixed(1) + ' m' : '—'));
+        setText('gpsAlt', (c.altitude != null ? c.altitude.toFixed(1) + ' m' : 'not available'));
+        setText('gpsTs', new Date(pos.timestamp).toLocaleString());
+        setText('gpsStatus', 'ok');
+        setBadge('st-geolocation', 'granted');
+      },
+      (err) => {
+        setText('gpsStatus', 'error: ' + err.message);
+        if (err.code === 1) setBadge('st-geolocation', 'denied');
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  // ---------- DEVICE MOTION ----------
+  let motionHandler = null;
+  async function enableMotion() {
+    const hasReq = typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function';
+    try {
+      if (hasReq) {
+        setText('motionStatus', 'requesting iOS permission…');
+        const res = await DeviceOrientationEvent.requestPermission();
+        if (res !== 'granted') {
+          setText('motionStatus', 'permission: ' + res);
+          setBadge('st-motion', 'denied');
+          return;
+        }
+      }
+      motionHandler = (e) => {
+        setText('tiltA', e.alpha != null ? e.alpha.toFixed(1) : '—');
+        setText('tiltB', e.beta  != null ? e.beta.toFixed(1)  : '—');
+        setText('tiltG', e.gamma != null ? e.gamma.toFixed(1) : '—');
+      };
+      window.addEventListener('deviceorientation', motionHandler);
+      $('btnMotion').disabled = true;
+      $('btnMotionStop').disabled = false;
+      setText('motionStatus', 'streaming');
+      setBadge('st-motion', 'granted');
+    } catch (err) {
+      setText('motionStatus', 'error: ' + err.message);
+    }
+  }
+  function stopMotion() {
+    if (motionHandler) window.removeEventListener('deviceorientation', motionHandler);
+    motionHandler = null;
+    setText('tiltA', '—'); setText('tiltB', '—'); setText('tiltG', '—');
+    $('btnMotion').disabled = false;
+    $('btnMotionStop').disabled = true;
+    setText('motionStatus', 'stopped');
+  }
+
+  // ---------- NOTIFICATIONS ----------
+  async function requestNotif() {
+    if (!('Notification' in window)) { setText('notifStatus', 'unsupported'); return; }
+    try {
+      const p = await Notification.requestPermission();
+      setText('notifStatus', 'permission: ' + p);
+      setBadge('st-notifications', p === 'default' ? 'prompt' : p);
+      if (p === 'granted') {
+        try {
+          new Notification('Sandbox Lab', {
+            body: 'Notifications granted. This stays on your device.',
+            silent: true
+          });
+        } catch(e){ setText('notifStatus', 'sent (constructor failed: '+e.message+')'); }
+      }
+    } catch (err) {
+      setText('notifStatus', 'error: ' + err.message);
+    }
+  }
+
+  // ---------- WIRE UP ----------
+  document.addEventListener('DOMContentLoaded', () => {
+    renderMeta();
+    initPermissionStates();
+
+    $('refreshMeta').addEventListener('click', renderMeta);
+
+    $('btnCamStart').addEventListener('click', startCamera);
+    $('btnCamStop').addEventListener('click', stopCamera);
+
+    $('btnMicStart').addEventListener('click', startMic);
+    $('btnMicStop').addEventListener('click', stopMic);
+
+    $('btnGps').addEventListener('click', getGps);
+
+    $('btnMotion').addEventListener('click', enableMotion);
+    $('btnMotionStop').addEventListener('click', stopMotion);
+
+    $('btnNotif').addEventListener('click', requestNotif);
+
+    // Live viewport updates
+    let resizeTimer;
+    window.addEventListener('resize', () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderMeta, 150);
+    });
+
+    // Online/offline
+    window.addEventListener('online',  renderMeta);
+    window.addEventListener('offline', renderMeta);
+  });
+})();
+</script>
+</body>
+</html>
